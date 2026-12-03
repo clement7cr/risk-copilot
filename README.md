@@ -1,5 +1,7 @@
 # risk-copilot
 
+[![CI](https://github.com/clement7cr/risk-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/clement7cr/risk-copilot/actions/workflows/ci.yml) ![python](https://img.shields.io/badge/python-3.11%2B-blue) ![agent](https://img.shields.io/badge/agent-Claude%20%7C%20local%20LLM-8a63d2) ![MCP](https://img.shields.io/badge/MCP-server-555) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+
 **An AI copilot for the market-risk / PnL analyst.** It investigates PnL breaks and capital moves by calling
 read-only tools on two risk engines, writes the morning risk report, and hands every conclusion to a human for
 approval. Guardrails reject answers that contain invented numbers or that the tool calls do not support. The
@@ -8,6 +10,18 @@ was never written for.
 
 Both engines work on **one book**: the trades whose PnL is explained are the trades whose FRTB-SA capital is
 computed, so a booking error shows up in the PnL *and* in the capital.
+
+**At a glance**
+
+* **326 labelled cases.** The reference procedure finds the root cause in 100% of them, and no accepted answer
+  contains a number that is absent from the tool outputs.
+* **90 hold-out cases**, with incident types the procedure was never written for. It finds the faulty input in 0% of
+  them and accepts 29 wrong but plausible diagnoses out of 45; the guardrails block 16. This is the gap a reasoning
+  agent has to close, and the benchmark measures it on the same footing.
+* **One book, two impacts.** On day 482, a trade missing from the front-office feed creates a PnL error of
+  EUR 9.72m, and it understates regulatory capital by EUR 13.68m.
+
+![Reference procedure on known vs hold-out incident types](docs/figures/sop_known_vs_holdout.png)
 
 This is the third project of a series:
 
@@ -180,8 +194,6 @@ was never written for, 3 of each per seed: a wrong dividend yield, a whole EUR c
 surface shifted by a few points. The controls can see them: the market-data check compares dividend yields, the
 stale check covers the curve, the surface summary shows a surface-wide break. But the SOP's decision tree
 does not look for them, and the diagnosis schema only offers a generic `other_data_error` class.
-
-![SOP on known vs hold-out incident types](docs/figures/sop_known_vs_holdout.png)
 
 | Hold-out cases (45 incidents + 45 reversals) | SOP |
 |---|---|
