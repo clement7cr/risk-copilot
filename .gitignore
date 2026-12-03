@@ -1,0 +1,12 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.cache/
+outputs/
+.venv/
+.env
+# licensed market data (LSEG / Refinitiv) is never committed
+data/raw/
+*.csv
+!examples/*.csv

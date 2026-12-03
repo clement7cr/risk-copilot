@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: risk-copilot
+      # the two engines live in sibling repositories of the same owner
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/pnl-explain-engine
+          path: pnl-explain-engine
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/frtb-sa-engine
+          path: frtb-sa-engine
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: risk-copilot/.cache
+          key: worlds-${{ hashFiles('pnl-explain-engine/src/**/*.py', 'frtb-sa-engine/src/**/*.py') }}
+      - run: pip install -e pnl-explain-engine -e frtb-sa-engine -e "risk-copilot[dev]"
+      - run: ruff check src tests
+        working-directory: risk-copilot
+      - run: pytest -q
+        working-directory: risk-copilot

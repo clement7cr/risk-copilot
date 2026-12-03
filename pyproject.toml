@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "risk-copilot"
+version = "0.1.0"
+description = "An AI copilot for the market-risk / PnL analyst: investigates PnL breaks and capital moves with read-only tools, under guardrails, with an evaluation on labelled incidents."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "jsonschema>=4.20",
+  "pnl-explain-engine",
+  "frtb-sa-engine",
+]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=2.17"]
+openai = ["openai>=3.60"]
+mcp = ["mcp>=2,<3"]
+dev = ["pytest>=8", "ruff>=0.6", "anthropic>=2.17", "openai>=3.60", "mcp>=2,<3"]
+
+[project.scripts]
+risk-copilot = "risk_copilot.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # line length is handled by `ruff format`; long strings are kept whole
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

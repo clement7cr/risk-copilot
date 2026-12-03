@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "risk-copilot": {
+      "command": "risk-copilot",
+      "args": [
+        "mcp",
+        "--seed", "100",
+        "--cache-dir", "/ABSOLUTE/PATH/risk-copilot/.cache/risk-copilot",
+        "--out", "/ABSOLUTE/PATH/risk-copilot/outputs"
+      ]
+    }
+  }
+}
