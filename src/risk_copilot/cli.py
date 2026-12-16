@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -142,7 +143,9 @@ def cmd_morning(a) -> None:
 def cmd_eval(a) -> None:
     from .evaluation.harness import evaluate
 
-    out = Path(a.out) / f"eval_{a.backend}" if a.backend == "playbook" else Path(a.out) / f"eval_{a.backend}_{a.model}"
+    # model ids such as "qwen2.5:7b" are not valid folder names on Windows
+    model = re.sub(r"[^A-Za-z0-9._-]+", "-", a.model or "")
+    out = Path(a.out) / f"eval_{a.backend}" if a.backend == "playbook" else Path(a.out) / f"eval_{a.backend}_{model}"
     _, summary = evaluate(
         make_backend_factory(a),
         a.seeds,

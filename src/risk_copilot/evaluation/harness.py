@@ -191,8 +191,19 @@ def evaluate(
         keep = {(c.seed, c.day) for c in stratified_subset([c for _, c in cases], max_cases)}
         cases = [(w, c) for w, c in cases if (c.seed, c.day) in keep]
     rows = []
+    partial = out / "cases_partial.csv" if out else None
+    done: set[tuple[int, int]] = set()
+    if partial is not None and partial.exists():
+        # resume a long run (a local model on a laptop can take hours): cases already scored are kept
+        prev = pd.read_csv(partial)
+        rows = prev.to_dict("records")
+        done = set(zip(prev["seed"].astype(int), prev["day"].astype(int), strict=True))
+        if verbose:
+            print(f"[eval] resuming: {len(done)} cases already scored in {partial}", flush=True)
     t0 = time.perf_counter()
     for i, (w, case) in enumerate(cases, 1):
+        if (case.seed, case.day) in done:
+            continue
         backend = make_backend()
         tb = investigation_toolbox(w)
         task = Task(
@@ -201,7 +212,10 @@ def evaluate(
         audit.with_session(f"seed{case.seed}-day{case.day}")
         run = run_task(backend, tb, task, limits=limits, audit=audit, materiality_eur=w.view.materiality_eur)
         rows.append(score_case(case, run))
-        if verbose and (i % 25 == 0 or i == len(cases)):
+        if partial is not None:
+            partial.parent.mkdir(parents=True, exist_ok=True)
+            pd.DataFrame([rows[-1]]).to_csv(partial, mode="a", header=not partial.exists(), index=False)
+        if verbose and (i % 25 == 0 or i == len(cases) or partial is not None):
             acc = np.mean([r["cause_correct"] for r in rows])
             print(
                 f"[eval] {i}/{len(cases)} cases, root-cause accuracy so far {acc:.1%}, {time.perf_counter() - t0:.0f}s",

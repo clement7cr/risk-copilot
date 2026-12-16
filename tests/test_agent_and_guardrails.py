@@ -2,6 +2,8 @@
 
 import json
 
+import pandas as pd
+
 from risk_copilot.agent import PlaybookBackend, ScriptedBackend, Task, run_task
 from risk_copilot.agent.types import AssistantTurn, ToolCall
 from risk_copilot.config import AgentLimits
@@ -236,3 +238,27 @@ def test_holdout_incidents_defeat_the_sop_but_not_the_tools(world_holdout):
         run = run_task(ScriptedBackend(generalist), investigation_toolbox(w), Task("investigate", "x", day=c.day))
         assert run.status == "accepted", run.rejections
         assert canonical(run.answer["target"]) == c.truth_target
+
+
+def test_eval_resumes_from_partial_results(world, tmp_path):
+    from risk_copilot.agent import PlaybookBackend
+    from risk_copilot.evaluation.harness import evaluate
+
+    df1, _ = evaluate(PlaybookBackend, [100], out_dir=tmp_path, max_cases=6, base_config=world.config, verbose=False)
+    partial = tmp_path / "cases_partial.csv"
+    assert partial.exists() and len(df1) == 6
+    lines = partial.read_text().splitlines()
+    partial.write_text("\n".join(lines[:4]) + "\n")  # as if the run stopped after 3 cases
+    calls = []
+
+    def counting_backend():
+        calls.append(1)
+        return PlaybookBackend()
+
+    df2, _ = evaluate(counting_backend, [100], out_dir=tmp_path, max_cases=6, base_config=world.config, verbose=False)
+    assert len(df2) == 6 and len(calls) == 3 + 2  # 3 cases left to run, + 2 calls for the summary's name/model
+    pd.testing.assert_frame_equal(
+        df1.sort_values(["seed", "day"]).reset_index(drop=True)[["seed", "day", "cause_correct"]],
+        df2.sort_values(["seed", "day"]).reset_index(drop=True)[["seed", "day", "cause_correct"]],
+        check_dtype=False,
+    )
