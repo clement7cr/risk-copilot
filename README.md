@@ -20,6 +20,8 @@ computed, so a booking error shows up in the PnL *and* in the capital.
   agent has to close, and the benchmark measures it on the same footing.
 * **One book, two impacts.** On day 482, a trade missing from the front-office feed creates a PnL error of
   EUR 9.72m, and it understates regulatory capital by EUR 13.68m.
+* **Standardised against internal model.** On 16 real-market cases, FRTB internal-model capital is 0.96 × the
+  standardised capital in the median, from 0.53 to 1.78: the internal model is not automatically cheaper.
 
 ![Reference procedure on known vs hold-out incident types](docs/figures/sop_known_vs_holdout.png)
 
@@ -217,6 +219,37 @@ The harness reports the tokens and the cost in USD of each case. As an order of 
 turns and about 19k cumulative input tokens, most of which are the system prompt and tools, cached. With
 Claude Sonnet 5.5 that is a few US cents per case. Results go to `outputs/eval_<backend>_<model>/`:
 `summary.json`, per-case `cases.csv`, `confusion.csv` and the full audit log.
+
+## FRTB capital: standardised approach against internal model
+
+The two engines also answer the question a desk asks before applying for an internal model: **would it cost less
+capital?** For 4 books × 4 real-market dates (LSEG data), [`scripts/ima_vs_sa.py`](scripts/ima_vs_sa.py) computes
+the same day's capital twice:
+
+* **SA**: sensitivities-based method (MAR21) by `frtb-sa-engine`, from bump-and-reprice sensitivities of the book;
+* **IMA**: internal-model capital for modellable risk factors (MAR33) by `pnl-explain-engine`: 10-day ES at 97.5%
+  by full revaluation, liquidity horizons (equity vols 20 days), stress period searched from October 2019,
+  IMCC = 0.5 × unconstrained + 0.5 × sum of the risk classes, then max(yesterday, m_c × 60-day average) with
+  m_c = 1.5 plus the backtesting add-on of the book's VaR backtest.
+
+![SA vs IMA](docs/figures/ima_vs_sa.png)
+
+| | |
+|---|---|
+| IMA / SA, median over the 16 cases | **0.96** (from 0.53 to 1.78) |
+| Cases where the internal model is cheaper | 8 of 16 |
+| Stressed ES / current ES (10 days) | 2.5 × in the median (2.2 to 9.0) |
+| Stress period found | always around the Covid crash (12 months from late 2019 or early 2020) |
+| Backtesting add-on | 0 in 14 cases, +0.26 in 2 (6 exceptions in 2024-2025) |
+
+What it says: **the internal model is not automatically cheaper.** The stress calibration multiplies the current ES
+by 2 to 9, and the 1.5 multiplier comes on top. Depending on the book and the date, the internal model saves up to
+47% or costs up to 78% more; one of the four books (seed 103) costs more under the internal model on all four dates.
+
+Not included on either side: default risk charge and credit spread risk (the bonds are priced off the €STR curve),
+non-modellable risk factors (the index, VSTOXX and €STR quotes are assumed to pass the eligibility test) and the PLA
+amber surcharge. The stress search starts in October 2019, when the LSEG €STR history starts, instead of 2007 as
+the rule requires: a history including 2008 could pick a harsher stress period.
 
 ## Quickstart
 
