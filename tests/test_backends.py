@@ -159,3 +159,37 @@ def test_openai_compatible_backend_parses_tool_calls():
     assert "__malformed_json__" in turn.tool_calls[1].args
     assert calls[0]["messages"][0] == {"role": "system", "content": "sys"}
     assert calls[0]["tools"][0]["function"]["parameters"] == {"type": "object", "properties": {}}
+
+
+def test_openai_compatible_backend_detects_a_truncated_context():
+    """Ollama silently cuts the beginning of the conversation at 4,096 tokens: the prompt gets shorter. Stop there."""
+    from risk_copilot.agent.backends import ContextTruncatedError
+
+    sizes = iter([2365, 4095, 3960])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        n = next(sizes)
+        return httpx.Response(200, json={
+            "id": "c", "object": "chat.completion", "created": 0, "model": "m",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}],
+            "usage": {"prompt_tokens": n, "completion_tokens": 1, "total_tokens": n + 1}})
+
+    client = openai.OpenAI(api_key="x", base_url="http://local/v1", http_client=httpx.Client(transport=httpx.MockTransport(handler)))
+    b = OpenAICompatBackend("m", client=client)
+    b.start(Task("investigate", "x"))
+    transcript = [{"role": "user", "text": "hi"}]
+    b.step("sys", transcript, [], 16)
+    b.step("sys", transcript, [], 16)
+    with pytest.raises(ContextTruncatedError, match="num_ctx"):
+        b.step("sys", transcript, [], 16)
+    b.start(Task("investigate", "next case"))  # a new task starts from a short prompt again
+    assert b._last_prompt == 0
+
+
+def test_smaller_case_subsets_are_nested():
+    """A long evaluation can be run in stages: the first 14 cases are part of the 42."""
+    from risk_copilot.evaluation.cases import Case, stratified_subset
+
+    cases = [Case(100, d, "2025-01-01", kind, None, "x", "", None, 0.0, False) for d, kind in enumerate("abcdefg" * 20)]
+    small, large = ({(c.seed, c.day) for c in stratified_subset(cases, n)} for n in (14, 42))
+    assert small < large and len(large) == 42

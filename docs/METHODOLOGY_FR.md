@@ -497,6 +497,11 @@ mesure dans les mêmes conditions.
 
   La même boucle et les mêmes garde-fous s'appliquent. Les modèles locaux renvoient parfois un JSON
   d'arguments invalide : l'erreur leur est renvoyée pour qu'ils corrigent.
+
+  **Piège du contexte.** La fenêtre par défaut d'Ollama peut être de 4 096 jetons, et le début de la conversation est coupé
+  sans prévenir : le modèle perd ses consignes. Observé sur un vrai run : 4 095 jetons d'entrée au tour 6,
+  puis 3 960 au tour 7, alors qu'une conversation ne peut que s'allonger. Le backend détecte cette baisse et arrête
+  le cas. Remède : un `Modelfile` avec `PARAMETER num_ctx 12288`.
 * **Claude Desktop / Claude Code (MCP).** `risk-copilot mcp` expose les outils en lecture seule et
   `verify_numbers`, qui applique le garde-fou des chiffres au brouillon du modèle client. Lancer d'abord
   `risk-copilot build-world`, car le premier calcul des deux moteurs prend environ 2 minutes 30.

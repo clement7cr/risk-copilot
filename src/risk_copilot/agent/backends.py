@@ -127,6 +127,10 @@ class AnthropicBackend(Backend):
 
 
 # ---------------------------------------------------------------------------- OpenAI-compatible
+class ContextTruncatedError(RuntimeError):
+    """The model server dropped part of the conversation."""
+
+
 class OpenAICompatBackend(Backend):
     name = "openai"
 
@@ -139,6 +143,23 @@ class OpenAICompatBackend(Backend):
             client = openai.OpenAI(base_url=base_url, api_key=api_key or os.environ.get("OPENAI_API_KEY") or "local")
         self.client = client
         self.model = model
+        self._last_prompt = 0
+
+    def start(self, task: Task) -> None:
+        self._last_prompt = 0
+
+    def _check_context(self, prompt_tokens: int) -> None:
+        """The transcript only grows, so the prompt can never get shorter, unless the server cut its beginning.
+
+        Ollama does this silently (default window: 4,096 tokens): the model then loses its instructions and the tool
+        results, and the evaluation would measure the truncation, not the model. Better to stop.
+        """
+        if 0 < prompt_tokens < self._last_prompt:
+            raise ContextTruncatedError(
+                f"the server truncated the conversation ({self._last_prompt} then {prompt_tokens} prompt tokens): "
+                "enlarge the context window, e.g. for Ollama a Modelfile with 'PARAMETER num_ctx 12288'"
+            )
+        self._last_prompt = prompt_tokens or self._last_prompt
 
     @staticmethod
     def to_messages(system: str, transcript: Transcript) -> list[dict]:
@@ -190,6 +211,7 @@ class OpenAICompatBackend(Backend):
             calls.append(ToolCall(tc.id, tc.function.name, args))
         u = resp.usage
         usage = Usage(getattr(u, "prompt_tokens", 0) or 0, getattr(u, "completion_tokens", 0) or 0) if u else Usage()
+        self._check_context(usage.input_tokens)
         return AssistantTurn(msg.content or "", calls, usage, resp.choices[0].finish_reason or "")
 
 

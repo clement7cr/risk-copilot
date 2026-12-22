@@ -215,6 +215,15 @@ risk-copilot eval --backend anthropic --model claude-sonnet-5-5 --max-cases 60  
 risk-copilot eval --backend openai --model qwen2.5:14b --base-url http://localhost:11434/v1 --max-cases 60  # local, free
 ```
 
+**Give a local model enough context.** Ollama's default window can be 4,096 tokens and it cuts longer conversations silently: the model
+then loses its instructions, and the benchmark measures the truncation instead of the model. The backend stops the case with an
+explicit error when it sees the prompt shrink. The fix is a larger window:
+
+```bash
+printf 'FROM qwen2.5:7b\nPARAMETER num_ctx 12288\n' > Modelfile
+ollama create qwen-copilot -f Modelfile      # then: --model qwen-copilot
+```
+
 The harness reports the tokens and the cost in USD of each case. As an order of magnitude, the SOP's path through a case is about 6.6 model
 turns and about 19k cumulative input tokens, most of which are the system prompt and tools, cached. With
 Claude Sonnet 5.5 that is a few US cents per case. Results go to `outputs/eval_<backend>_<model>/`:
@@ -300,7 +309,7 @@ src/risk_copilot/
   report/       morning report, human-approval outbox
   mcp_server.py MCP server (Claude Desktop / Claude Code)
   cli.py
-tests/          24 tests, offline (SDKs exercised with a mocked HTTP layer)
+tests/          27 tests, offline (SDKs exercised with a mocked HTTP layer)
 scripts/        README figure
 docs/METHODOLOGY_FR.md   detailed methodology (French)
 examples/       morning reports, a diagnosis, Claude Desktop config
